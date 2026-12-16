@@ -10,7 +10,8 @@ class LibraryEmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final appColors = theme.extension<AppColorsExtension>()!;
+    final subtleColor = theme.extension<AppColorsExtension>()?.subtleText ??
+        theme.colorScheme.onSurfaceVariant;
 
     return Center(
       child: Column(
@@ -19,7 +20,7 @@ class LibraryEmptyState extends StatelessWidget {
           Icon(
             Icons.library_music_outlined,
             size: AppTheme.iconXl,
-            color: appColors.subtleText,
+            color: subtleColor,
           ),
           const SizedBox(height: AppTheme.spacingSm),
           Text('Votre bibliothèque est vide', style: theme.textTheme.titleMedium),
@@ -28,7 +29,7 @@ class LibraryEmptyState extends StatelessWidget {
             'Importez un fichier ou rédigez une partition simplifiée pour commencer.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
-              color: appColors.subtleText,
+              color: subtleColor,
             ),
           ),
           const SizedBox(height: AppTheme.spacingMd),
