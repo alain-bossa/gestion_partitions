@@ -5,6 +5,7 @@ import 'repositories/library_repository.dart';
 import 'router/app_router.dart';
 import 'theme/theme.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,6 +46,15 @@ class _ScoreFolioAppState extends State<ScoreFolioApp> {
             theme: _lightTheme,
             darkTheme: _darkTheme,
             themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [
+              Locale('fr'),
+              Locale('en'),
+            ],
           );
         },
       ),
