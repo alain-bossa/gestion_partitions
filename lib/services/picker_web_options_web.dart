@@ -1,3 +1,4 @@
+// ignore: depend_on_referenced_packages
 import 'package:file_picker_web/file_picker_web.dart';
 
 /// Désactive l'annulation déduite du retour de focus de la fenêtre,

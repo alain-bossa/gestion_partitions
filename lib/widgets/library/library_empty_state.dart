@@ -1,4 +1,4 @@
-// ignore: depend_on_referenced_packages
+// ignore: deprecated_member_use, depend_on_referenced_packages
 import 'package:flutter/material.dart';
 import '../../theme/theme.dart';
 

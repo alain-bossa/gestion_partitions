@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:gestion_partitions/screens/a_propos_grid_view.dart';
 import 'package:go_router/go_router.dart';

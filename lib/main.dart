@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'providers/library_provider.dart';
@@ -47,8 +48,10 @@ class _ScoreFolioAppState extends State<ScoreFolioApp> {
             darkTheme: _darkTheme,
             themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
             localizationsDelegates: const [
+              // ignore: deprecated_member_use
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
+              // ignore: deprecated_member_use
               GlobalCupertinoLocalizations.delegate,
             ],
             supportedLocales: const [
