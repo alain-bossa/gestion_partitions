@@ -298,6 +298,7 @@ class LibraryRepository {
         'cropMargins': item.cropMargins,
         'keywords': item.keywords,
         'bookmarks': item.bookmarks.map((b) => b.toJson()).toList(),
+        'audioFilePath': item.audioFilePath,
       }),
     );
   }
@@ -438,4 +439,298 @@ class LibraryRepository {
       imageBytes: imageBytes,
     );
   }
+
+  /// Fusionne une sauvegarde extraite (ZIP) avec les données existantes
+  /// sans vider la bibliothèque actuelle.
+  Future<MergeBackupResult> mergeBackupData(
+      Map<String, dynamic> backupData, {
+        required bool overwriteDuplicates,
+      }) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    // 1. Charger les partitions existantes (et leurs binaires)
+    final existingScores = await loadUserScores();
+    final existingById = <String, int>{
+      for (var i = 0; i < existingScores.length; i++) existingScores[i].id: i,
+    };
+
+    String titleKey(ScoreItem s) =>
+        '${s.title.trim().toLowerCase()}|${s.composer.trim().toLowerCase()}';
+
+    final existingByTitle = <String, int>{
+      for (var i = 0; i < existingScores.length; i++)
+        titleKey(existingScores[i]): i,
+    };
+
+    // 2. Décoder les partitions présentes dans la sauvegarde ZIP
+    final incomingScores = <ScoreItem>[];
+    final rawIncomingScores = backupData[_userScoresKey];
+    if (rawIncomingScores is String && rawIncomingScores.isNotEmpty) {
+      final decodedList = jsonDecode(rawIncomingScores) as List;
+      for (final entry in decodedList) {
+        final map = entry as Map<String, dynamic>;
+        final id = map['id'] as String;
+        final imgKey = '$_imagePrefix$id';
+        Uint8List? bytes;
+
+        final rawImg = backupData[imgKey];
+        if (rawImg is String && rawImg.isNotEmpty) {
+          try {
+            bytes = base64Decode(rawImg);
+          } catch (_) {
+            // Ignore si les octets ne sont pas un base64 valide
+          }
+        }
+        incomingScores.add(_userScoreFromJson(map, bytes));
+      }
+    }
+
+    // 3. Fusionner les partitions avec gestion des doublons
+    var added = 0;
+    var replaced = 0;
+    var skipped = 0;
+
+    final mergedScores = List<ScoreItem>.from(existingScores);
+
+    Future<void> writeBinaryForScore(String scoreId, Uint8List? bytes) async {
+      final imgKey = '$_imagePrefix$scoreId';
+      if (bytes == null) return;
+      if (kIsWeb && _webStore != null) {
+        await _webStore.writeBytes(imgKey, bytes);
+      } else {
+        await prefs.setString(imgKey, base64Encode(bytes));
+      }
+    }
+
+    for (final incoming in incomingScores) {
+      final matchIdx =
+          existingById[incoming.id] ?? existingByTitle[titleKey(incoming)];
+
+      if (matchIdx != null) {
+        if (!overwriteDuplicates) {
+          skipped++;
+          continue;
+        }
+
+        // Remplacer la partition existante tout en gardant son ID local si différent
+        final existing = mergedScores[matchIdx];
+        final targetId = existing.id;
+        final replacedItem = ScoreItem(
+          id: targetId,
+          title: incoming.title,
+          subtitle: incoming.subtitle,
+          composer: incoming.composer,
+          artist: incoming.artist,
+          keySignature: incoming.keySignature,
+          timeSignature: incoming.timeSignature,
+          bpm: incoming.bpm,
+          genre: incoming.genre,
+          collection: incoming.collection,
+          difficulty: incoming.difficulty,
+          rating: incoming.rating,
+          totalSourcePages: incoming.totalSourcePages,
+          pageOrder: incoming.pageOrder,
+          cropMargins: incoming.cropMargins,
+          fileType: incoming.fileType,
+          artworkAsset: incoming.artworkAsset,
+          audioFilePath: incoming.audioFilePath,
+          audioTrackTitle: incoming.audioTrackTitle,
+          audioDurationSec: incoming.audioDurationSec,
+          chordProContent: incoming.chordProContent,
+          bookmarks: incoming.bookmarks,
+          linkPoints: incoming.linkPoints,
+          annotations: incoming.annotations,
+          sourceFolder: incoming.sourceFolder,
+          keywords: incoming.keywords,
+          year: incoming.year,
+          imageBytes: incoming.imageBytes ?? existing.imageBytes,
+        );
+
+        mergedScores[matchIdx] = replacedItem;
+        await writeBinaryForScore(targetId, replacedItem.imageBytes);
+
+        // Copier métadonnées et annotations éventuelles présentes dans le ZIP
+        final incomingMeta = backupData['$_metaPrefix${incoming.id}'];
+        if (incomingMeta is String) {
+          await prefs.setString('$_metaPrefix$targetId', incomingMeta);
+        }
+        final incomingAnns = backupData['$_annotationsPrefix${incoming.id}'];
+        if (incomingAnns is String) {
+          await prefs.setString('$_annotationsPrefix$targetId', incomingAnns);
+        }
+
+        // Retirer targetId de la liste des supprimés si nécessaire
+        final deleted = (prefs.getStringList(_deletedKey) ?? <String>[]).toSet()
+          ..remove(targetId);
+        await prefs.setStringList(_deletedKey, deleted.toList());
+
+        replaced++;
+      } else {
+        mergedScores.add(incoming);
+        final newIdx = mergedScores.length - 1;
+        existingById[incoming.id] = newIdx;
+        existingByTitle[titleKey(incoming)] = newIdx;
+
+        await writeBinaryForScore(incoming.id, incoming.imageBytes);
+
+        final incomingMeta = backupData['$_metaPrefix${incoming.id}'];
+        if (incomingMeta is String) {
+          await prefs.setString('$_metaPrefix${incoming.id}', incomingMeta);
+        }
+        final incomingAnns = backupData['$_annotationsPrefix${incoming.id}'];
+        if (incomingAnns is String) {
+          await prefs.setString('$_annotationsPrefix${incoming.id}', incomingAnns);
+        }
+
+        final deleted = (prefs.getStringList(_deletedKey) ?? <String>[]).toSet()
+          ..remove(incoming.id);
+        await prefs.setStringList(_deletedKey, deleted.toList());
+
+        added++;
+      }
+    }
+
+    // Enregistrer la liste fusionnée des partitions utilisateur
+    await prefs.setString(
+      _userScoresKey,
+      jsonEncode(mergedScores.map(_userScoreToJson).toList()),
+    );
+
+    // 4. Fusionner les listes (SetlistItem) sans perdre celles existantes
+    final currentSetlists = await loadSetlists() ?? <SetlistItem>[];
+    final mergedSetlists = List<SetlistItem>.from(currentSetlists);
+    final rawIncomingSetlists = backupData[_setlistsKey];
+    if (rawIncomingSetlists is String && rawIncomingSetlists.isNotEmpty) {
+      final decodedSetlists = jsonDecode(rawIncomingSetlists) as List;
+      for (final entry in decodedSetlists) {
+        final incomingSet = SetlistItem.fromJson(entry as Map<String, dynamic>);
+        final setIdx = mergedSetlists.indexWhere(
+              (s) =>
+          s.id == incomingSet.id ||
+              s.name.trim().toLowerCase() == incomingSet.name.trim().toLowerCase(),
+        );
+        if (setIdx == -1) {
+          mergedSetlists.add(incomingSet);
+        } else {
+          final existingSet = mergedSetlists[setIdx];
+          final combinedIds = <String>{
+            ...existingSet.scoreIds,
+            ...incomingSet.scoreIds,
+          }.toList();
+          mergedSetlists[setIdx] = existingSet.copyWith(scoreIds: combinedIds);
+        }
+      }
+    }
+
+    await prefs.setString(
+      _setlistsKey,
+      jsonEncode(mergedSetlists.map((e) => e.toJson()).toList()),
+    );
+
+    return MergeBackupResult(
+      added: added,
+      replaced: replaced,
+      skipped: skipped,
+    );
+  }
+
+  /// Prépare les données d'une liste + toutes ses partitions pour un export ZIP.
+  Future exportSetlistBundleData(
+      SetlistItem setlist,
+      List<ScoreItem> allLoadedScores,
+      ) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    // 1. Retrouver les partitions de la liste en respectant l'ordre de scoreIds
+    final scoreById = <String, ScoreItem>{
+      for (final s in allLoadedScores) s.id: s,
+    };
+    final includedScores = <ScoreItem>[];
+    final seenIds = <String>{};
+
+    for (final id in setlist.scoreIds) {
+      if (seenIds.add(id)) {
+        final found = scoreById[id];
+        if (found != null) {
+          includedScores.add(found);
+        }
+      }
+    }
+
+    // 2. Construire la charge utile compatible avec scorefolio_ / mergeBackupData
+    final bundle = <String, dynamic>{
+      'bundleType': 'scorefolio_setlist_v1',
+      'exportedAt': DateTime.now().toIso8601String(),
+      _setlistsKey: jsonEncode([setlist.toJson()]),
+      _userScoresKey: jsonEncode(includedScores.map(_userScoreToJson).toList()),
+    };
+
+    for (final score in includedScores) {
+      final id = score.id;
+
+      // Binaires : en mémoire, sinon IndexedDB (Web) ou SharedPreferences
+      Uint8List? bytes = score.imageBytes;
+      if (bytes == null && kIsWeb && _webStore != null) {
+        bytes = await _webStore.readBytes('$_imagePrefix$id');
+      }
+      if (bytes == null) {
+        final legacyBase64 = prefs.getString('$_imagePrefix$id');
+        if (legacyBase64 != null) {
+          bytes = base64Decode(legacyBase64);
+        }
+      }
+      if (bytes != null && bytes.isNotEmpty) {
+        bundle['$_imagePrefix$id'] = base64Encode(bytes);
+      }
+
+      // Métadonnées / signets / ordre des pages
+      final savedMeta = prefs.getString('$_metaPrefix$id');
+      if (savedMeta != null) {
+        bundle['$_metaPrefix$id'] = savedMeta;
+      } else {
+        bundle['$_metaPrefix$id'] = jsonEncode({
+          'title': score.title,
+          'composer': score.composer,
+          'artist': score.artist,
+          'keySignature': score.keySignature,
+          'timeSignature': score.timeSignature,
+          'bpm': score.bpm,
+          'genre': score.genre,
+          'collection': score.collection,
+          'difficulty': score.difficulty,
+          'rating': score.rating,
+          'pageOrder': score.pageOrder,
+          'cropMargins': score.cropMargins,
+          'keywords': score.keywords,
+          'bookmarks': score.bookmarks.map((b) => b.toJson()).toList(),
+        });
+      }
+
+      // Annotations
+      final savedAnns = prefs.getString('$_annotationsPrefix$id');
+      if (savedAnns != null) {
+        bundle['$_annotationsPrefix$id'] = savedAnns;
+      } else if (score.annotations.isNotEmpty) {
+        bundle['$_annotationsPrefix$id'] = jsonEncode(
+          score.annotations.map((a) => a.toJson()).toList(),
+        );
+      }
+    }
+
+    return bundle;
+  }
 }
+
+
+class MergeBackupResult {
+  final int added;
+  final int replaced;
+  final int skipped;
+
+  const MergeBackupResult({
+    required this.added,
+    required this.replaced,
+    required this.skipped,
+  });
+}
+

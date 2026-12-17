@@ -230,6 +230,80 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
   }
 
+  Future<void> _handleMergeBackup() async {
+    final library = context.read<LibraryProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    final overwriteDuplicates = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Charger une sauvegarde (sans effacer)'),
+        content: const Text(
+          'Les partitions et listes de la sauvegarde seront ajoutées à votre bibliothèque actuelle.\n\n'
+              'Comment traiter les partitions déjà présentes ?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, null),
+            child: const Text('Annuler'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Ignorer les doublons'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Remplacer les doublons'),
+          ),
+        ],
+      ),
+    );
+
+    if (overwriteDuplicates == null || !mounted) return;
+
+    try {
+      final result = await library.mergeBackup(
+        overwriteDuplicates: overwriteDuplicates,
+      );
+      if (!mounted) return;
+      if (result != null) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Fusion terminée : ${result.added} ajoutée(s), '
+                  '${result.replaced} remplacée(s), ${result.skipped} ignorée(s).',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('Erreur lors du chargement de la sauvegarde : $e')),
+      );
+    }
+  }
+
+  Future<void> _exportSetlist(BuildContext context, SetlistItem setlist) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final uri = await context
+          .read<LibraryProvider>()
+          .exportSetlistWithScores(setlist);
+      if (!context.mounted) return;
+      if (uri != null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Liste "${setlist.name}" exportée en ZIP.')),
+        );
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('Erreur lors de l\'export de la liste : $e')),
+      );
+    }
+  }
+
   void _jumpToLetter(String letter, List<ScoreItem> scores) {
     const rowHeight = 35.0;
     final idx = scores.indexWhere(
@@ -333,6 +407,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 _handleBackupAll();
               } else if (value == 'restore') {
                 _handleRestoreAll();
+              } else if(value == 'merge') {
+                _handleMergeBackup();
               }
             },
             itemBuilder: (context) => const [
@@ -349,6 +425,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 child: ListTile(
                   leading: Icon(Icons.restore_rounded),
                   title: Text('Restaurer tout (ZIP)'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              PopupMenuItem(
+                value: 'merge',
+                child: ListTile(
+                  leading: Icon(Icons.restore_rounded),
+                  title: Text('Charger les partitions du fichier (ZIP)'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),

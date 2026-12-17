@@ -220,6 +220,7 @@ class LibraryProvider extends ChangeNotifier {
                     )
                     .toList()
                 : null,
+            audioFilePath: savedMeta['audioFilePath'] as String?,
           );
         }
         hydrated.add(updated);
@@ -467,5 +468,59 @@ class LibraryProvider extends ChangeNotifier {
   String _sanitizeFileName(String input) {
     final cleaned = input.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
     return cleaned.isEmpty ? 'partition' : cleaned;
+  }
+
+  Future<MergeBackupResult?> mergeBackup({
+    required bool overwriteDuplicates,
+    BackupService? backupService,
+  }) async {
+    final service = backupService ?? _backupService;
+    final extractedData = await service.pickAndExtractBackupZip();
+    if (extractedData == null) return null;
+
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final result = await _repository.mergeBackupData(
+        extractedData,
+        overwriteDuplicates: overwriteDuplicates,
+      );
+      await loadLibrary();
+      return result;
+    } catch (e) {
+      _error = 'Impossible de fusionner la sauvegarde : $e';
+      _isLoading = false;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// Exporte une liste et toutes ses partitions dans une archive ZIP
+  /// (compatible avec mergeBackup / mergeBackupData sur une autre tablette).
+  Future<Uri?> exportSetlistWithScores(
+      SetlistItem setlist, {
+        BackupService? backupService,
+      }) async {
+    final service = backupService ?? _backupService;
+    await _persistSetlists();
+
+    final bundleData = await _repository.exportSetlistBundleData(
+      setlist,
+      _scores,
+    );
+
+    final safeName = _sanitizeFileName(setlist.name);
+    final stamp = DateTime.now()
+        .toIso8601String()
+        .replaceAll(':', '-')
+        .split('.')
+        .first;
+
+    return service.backupAllToZip(
+      preferencesData: bundleData,
+      customZipName: '${safeName}_liste_$stamp.zip',
+    );
   }
 }

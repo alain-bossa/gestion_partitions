@@ -1,5 +1,8 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:gestion_partitions/providers/library_provider.dart';
+import 'package:http/http.dart';
+import 'package:provider/provider.dart';
 
 import '../../models/score_models.dart';
 import '../../theme/theme.dart';
@@ -175,6 +178,33 @@ class SetlistListView extends StatelessWidget {
                     },
                   ),
                 ),
+                IconButton(
+                  tooltip: 'Exporter la liste et ses partitions (ZIP)',
+                  icon: const Icon(Icons.ios_share_rounded),
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    try {
+                      final uri = await context
+                          .read<LibraryProvider>()
+                          .exportSetlistWithScores(setlist);
+                      if (!context.mounted) return;
+                      if (uri != null) {
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text('Liste "${setlist.name}" exportée en ZIP.'),
+                          ),
+                        );
+                      }
+                    } catch (e) {
+                      if (!context.mounted) return;
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text('Erreur lors de l\'export de la liste : $e'),
+                        ),
+                      );
+                    }
+                  },
+                ),
               ],
             ),
           );
@@ -271,6 +301,33 @@ class SetlistListView extends StatelessWidget {
                       onPressed: () =>
                           _showAssignScoresDialog(context, setlist),
                       icon: const Icon(Icons.playlist_add_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Exporter la liste et ses partitions (ZIP)',
+                      icon: const Icon(Icons.ios_share_rounded),
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          final uri = await context
+                              .read<LibraryProvider>()
+                              .exportSetlistWithScores(setlist);
+                          if (!context.mounted) return;
+                          if (uri != null) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text('Liste "${setlist.name}" exportée en ZIP.'),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text('Erreur lors de l\'export de la liste : $e'),
+                            ),
+                          );
+                        }
+                      },
                     ),
                     if (onDeleteSetlist != null)
                       IconButton(

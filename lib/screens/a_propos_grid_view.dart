@@ -5,6 +5,7 @@ enum HelpTopic {
   scores,
   setlists,
   collections,
+  backupSync,
 }
 
 class AProposGridView extends StatelessWidget {
@@ -24,13 +25,15 @@ class AProposGridView extends StatelessWidget {
     final items = <_HelpGridItem>[
       _HelpGridItem(
         title: 'Aide sur les partitions',
-        subtitle: 'Import, lecture, pages, annotations, audio et métronome',
+        subtitle:
+        'Import, lecture sans veille, pages, annotations, audio et métronome',
         icon: Icons.music_note_rounded,
         onTap: () => _handleHelp(context, HelpTopic.scores),
       ),
       _HelpGridItem(
         title: 'Aide sur les listes',
-        subtitle: 'Créer, organiser et enchaîner vos setlists de répétition ou scène',
+        subtitle:
+        'Créer, ordonner, enchaîner et exporter vos listes avec leurs partitions',
         icon: Icons.queue_music_rounded,
         onTap: () => _handleHelp(context, HelpTopic.setlists),
       ),
@@ -39,6 +42,13 @@ class AProposGridView extends StatelessWidget {
         subtitle: 'Structurer, filtrer et retrouver votre répertoire par thème',
         icon: Icons.collections_bookmark_rounded,
         onTap: () => _handleHelp(context, HelpTopic.collections),
+      ),
+      _HelpGridItem(
+        title: 'Sauvegarde et échange',
+        subtitle:
+        'Sauvegarde complète, fusion sans effacer, doublons et transfert ZIP',
+        icon: Icons.settings_backup_restore_rounded,
+        onTap: () => _handleHelp(context, HelpTopic.backupSync),
       ),
       _HelpGridItem(
         title: 'À propos',
@@ -76,6 +86,7 @@ class AProposGridView extends StatelessWidget {
       HelpTopic.scores => _buildScoresHelp(),
       HelpTopic.setlists => _buildSetlistsHelp(),
       HelpTopic.collections => _buildCollectionsHelp(),
+      HelpTopic.backupSync => _buildBackupSyncHelp(),
     };
 
     _showGuideSheet(context, guide: guide);
@@ -144,8 +155,8 @@ class AProposGridView extends StatelessWidget {
                   '\nGestion Partitions est un outil dédié aux musiciens pour '
                       'centraliser, annoter, répéter et jouer leurs morceaux à '
                       'partir de partitions PDF, images ou grilles ChordPro.'
-                  '\n==> Conception et mise au point : Alain Cressot'
-                    '\n==> Codage et expertise : Gemini pour la majeure partie et Claude pour le reste.',
+                      '\n==> Conception et mise au point : Alain Cressot'
+                      '\n==> Codage et expertise : Gemini pour la majeure partie et Claude pour le reste.',
                 ),
                 const SizedBox(height: 20),
                 Text(
@@ -156,13 +167,13 @@ class AProposGridView extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 const _BulletLine(
-                  'Lecture souple : page unique, double page, demi-page ou défilement continu.',
+                  'Lecture souple et continue : page unique, double page, demi-page ou défilement continu, avec maintien de l’écran actif sur tablette et Web.',
                 ),
                 const _BulletLine(
                   'Travail musical : annotations manuscrites, tampons, métronome, transposition ChordPro et boucle audio A-B.',
                 ),
                 const _BulletLine(
-                  'Organisation : réorganisation et rognage non destructifs des pages, listes (setlists), collections et sauvegarde/restauration des données.',
+                  'Organisation et échange : réorganisation et rognage non destructifs des pages, listes exportables avec leurs partitions, collections, fusion de sauvegardes ZIP avec gestion des doublons et restauration complète.',
                 ),
                 const SizedBox(height: 20),
                 OutlinedButton.icon(
@@ -197,14 +208,16 @@ class AProposGridView extends StatelessWidget {
           points: [
             'Importez vos fichiers depuis votre appareil ou créez une entrée avec titre, compositeur/artiste, tonalité, mesure, BPM, genre ou mots-clés.',
             'Modifiez à tout moment les métadonnées, la note ou les signets d’une partition sans altérer le fichier d’origine.',
+            'Exportez individuellement une partition avec ses notes et métadonnées dans une archive ZIP.',
           ],
         ),
         _HelpSection(
-          heading: '2. Modes de lecture et pages',
+          heading: '2. Modes de lecture, pages et maintien d’écran',
           points: [
             'Basculez entre page simple, double page côte à côte, demi-tour de page ou défilement vertical continu selon votre écran.',
+            'L’écran reste actif pendant la lecture sur tablette (Android et Web) afin d’éviter la mise en veille au bout de 30 secondes.',
             'Réordonnez, dupliquez ou masquez certaines pages et rognez les marges blanches de manière non destructive.',
-            'Tournez les pages au toucher ou avec une pédale Bluetooth / USB compatible.',
+            'Tournez les pages au toucher, au clavier ou avec une pédale Bluetooth / USB compatible.',
           ],
         ),
         _HelpSection(
@@ -241,10 +254,10 @@ class AProposGridView extends StatelessWidget {
           ],
         ),
         _HelpSection(
-          heading: '3. Mettre à jour et maintenir',
+          heading: '3. Exporter et partager entre tablettes',
           points: [
-            'Retirez un titre, ajustez l’ordre ou renommez la liste au fil des répétitions.',
-            'Pensez à exporter régulièrement une sauvegarde complète pour conserver vos listes et vos réglages.',
+            'Utilisez le bouton d’export sur une liste pour générer une archive ZIP contenant la liste ainsi que toutes les partitions qui en font partie (fichiers, métadonnées, signets et annotations).',
+            'Transférez le fichier ZIP vers une autre tablette et importez-le via l’option de fusion sans effacer la bibliothèque existante.',
           ],
         ),
       ],
@@ -276,6 +289,38 @@ class AProposGridView extends StatelessWidget {
           heading: '3. Évolution de la bibliothèque',
           points: [
             'Mettez à jour la collection d’une partition lorsque votre répertoire s’enrichit ou que vous changez de projet.',
+          ],
+        ),
+      ],
+    );
+  }
+
+  _HelpGuideData _buildBackupSyncHelp() {
+    return const _HelpGuideData(
+      title: 'Sauvegarde, fusion et échange',
+      intro:
+      'Protégez votre bibliothèque, ajoutez le contenu d’une sauvegarde '
+          'sans perdre vos partitions actuelles et échangez vos listes entre tablettes.',
+      sections: [
+        _HelpSection(
+          heading: '1. Sauvegarder et restaurer',
+          points: [
+            'Sauvegarder tout génère une archive ZIP complète contenant vos partitions, métadonnées, annotations, signets et listes.',
+            'Restaurer tout remplace la bibliothèque actuelle par le contenu de l’archive ZIP sélectionnée.',
+          ],
+        ),
+        _HelpSection(
+          heading: '2. Fusionner sans effacer et gérer les doublons',
+          points: [
+            'L’option de fusion charge les partitions et listes d’une sauvegarde ZIP en conservant votre bibliothèque actuelle.',
+            'Choisissez d’ignorer les doublons (pour garder vos versions locales) ou de remplacer les doublons (pour mettre à jour les partitions correspondantes).',
+          ],
+        ),
+        _HelpSection(
+          heading: '3. Échanger une liste entre tablettes',
+          points: [
+            'Exportez une liste depuis l’écran des listes pour regrouper la liste et toutes ses partitions associées dans un seul ZIP.',
+            'Sur la seconde tablette, chargez ce ZIP via la fusion pour intégrer la liste et ses morceaux sans écraser le reste du répertoire.',
           ],
         ),
       ],

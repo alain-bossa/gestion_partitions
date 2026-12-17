@@ -69,7 +69,7 @@ dependencies:
   package_info_plus: ^10.2.1
 
   archive: ^4.7.1
-
+  wakelock_plus:   # empeche la tablette de se mettre en veille
 
 dev_dependencies:
   flutter_test:

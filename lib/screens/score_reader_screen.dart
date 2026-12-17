@@ -14,6 +14,7 @@ import '../widgets/reader/chord_pro_sheet_view.dart';
 import '../widgets/reader/metronome_overlay.dart';
 import '../widgets/reader/page_manager_sheet.dart';
 import '../widgets/reader/score_sheet_canvas.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 class ScoreReaderScreen extends StatefulWidget {
   const ScoreReaderScreen({super.key});
@@ -27,7 +28,26 @@ class _ScoreReaderScreenState extends State<ScoreReaderScreen> {
   DateTime? _lastTurnTime;
 
   @override
+  void initState() {
+    super.initState();
+    _setWakeLock(true);
+  }
+
+  Future<void> _setWakeLock(bool enabled) async {
+    try {
+      if (enabled) {
+        await WakelockPlus.enable();
+      } else {
+        await WakelockPlus.disable();
+      }
+    } catch (_) {
+      // Ignore si l'environnement ne supporte pas le verrou d'éveil
+    }
+  }
+
+  @override
   void dispose() {
+    _setWakeLock(false);
     _readerFocusNode.dispose();
     super.dispose();
   }
