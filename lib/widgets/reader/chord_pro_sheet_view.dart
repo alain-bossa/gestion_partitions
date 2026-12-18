@@ -39,17 +39,31 @@ class ChordProSheetView extends StatefulWidget {
 class _ChordProSheetViewState extends State<ChordProSheetView> {
   int? _lastReportedPageCount;
 
-  /// Découpe les lignes en pages : chaque section (ou tranche de 18 lignes max)
-  /// crée une nouvelle page pour une lecture claire au pupitre.
-  List<List<dynamic>> _splitIntoPages(List<dynamic> lines) {
+  /// Estime le nombre maximal de lignes selon la hauteur disponible et le zoom.
+  /// Augmentez la constante 38.0 (ex. 42.0) si la dernière ligne est coupée en bas.
+  int _estimateMaxLines(double availableHeight, double fontScale) {
+    final headerAllowance = availableHeight * 0.18;
+    final usableHeight = (availableHeight - headerAllowance).clamp(160.0, 2000.0);
+    final approxRowHeight =
+    (38.0 * fontScale.clamp(0.7, 1.6)).clamp(26.0, 68.0);
+    return (usableHeight / approxRowHeight).floor().clamp(8, 34);
+  }
+
+  /// Découpe les lignes en pages selon la hauteur disponible sans déborder en bas.
+  List<List<dynamic>> _splitIntoPages(
+      List<dynamic> lines, {
+        required int maxLinesPerPage,
+      }) {
     if (lines.isEmpty) return [<dynamic>[]];
 
-    const maxLinesPerPage = 18;
+    final minLinesBeforeSectionBreak =
+    (maxLinesPerPage * 0.45).round().clamp(6, 16);
     final pages = <List<dynamic>>[];
     var current = <dynamic>[];
 
     for (final line in lines) {
-      final isNewSection = line.sectionLabel != null && current.isNotEmpty;
+      final isNewSection =
+          line.sectionLabel != null && current.length >= minLinesBeforeSectionBreak;
       final isFull = current.length >= maxLinesPerPage;
 
       if (isNewSection || isFull) {
@@ -91,12 +105,6 @@ class _ChordProSheetViewState extends State<ChordProSheetView> {
       widget.transposeSemitones,
     );
 
-    final pages = _splitIntoPages(lines);
-    _notifyPageCountIfNeeded(pages.length);
-
-    final safePageIndex = widget.pageIndex.clamp(0, pages.length - 1);
-    final visibleLines = pages[safePageIndex];
-
     return Container(
       decoration: BoxDecoration(
         color: appColors.sheetPaper,
@@ -105,7 +113,20 @@ class _ChordProSheetViewState extends State<ChordProSheetView> {
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final maxLinesForHeight = _estimateMaxLines(
+            constraints.maxHeight,
+            widget.fontScale,
+          );
+          final pages = _splitIntoPages(
+            lines,
+            maxLinesPerPage: maxLinesForHeight,
+          );
+          _notifyPageCountIfNeeded(pages.length);
+
+          final safePageIndex = widget.pageIndex.clamp(0, pages.length - 1);
+          final visibleLines = pages[safePageIndex];
           final edgeWidth = constraints.maxWidth * 0.16;
+
           return Stack(
             fit: StackFit.expand,
             children: [
@@ -244,10 +265,10 @@ class _ChordProSheetViewState extends State<ChordProSheetView> {
                             }
                             return Padding(
                               padding: const EdgeInsets.only(
-                                bottom: AppTheme.spacingMd,
+                                bottom: AppTheme.spacingSm,
                               ),
                               child: Wrap(
-                                runSpacing: AppTheme.spacingXs,
+                                runSpacing: 2,
                                 children: line.segments.map<Widget>((seg) {
                                   return Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,

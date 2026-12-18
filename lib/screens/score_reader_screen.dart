@@ -1,6 +1,7 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:gestion_partitions/widgets/reader/score_annotation_overlay.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../models/score_models.dart';
@@ -149,26 +150,44 @@ class _ScoreReaderScreenState extends State<ScoreReaderScreen> {
 
     if (score.fileType == ScoreFileType.chordPro &&
         score.chordProContent != null) {
-      return ChordProSheetView(
-        score: score,
-        transposeSemitones: reader.transposeSemitones,
-        fontScale: reader.chordFontScale,
-        pageIndex: displayIndex,
-        annotationMode: reader.annotationMode,
-        onShiftTranspose: reader.shiftTranspose,
-        onResetTranspose: reader.resetTranspose,
-        onFontScaleChanged: reader.adjustChordFontScale,
-        onPreviousPage: reader.previousPage,
-        onNextPage: reader.nextPage,
-        onPageCountChanged: (pageCount) {
-          if (pageCount > 0 && score.pageOrder.length != pageCount) {
-            reader.updateScoreMetadata(
-              score.copyWith(
-                pageOrder: List<int>.generate(pageCount, (i) => i),
-              ),
-            );
-          }
-        },
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ChordProSheetView(
+            score: score,
+            transposeSemitones: reader.transposeSemitones,
+            fontScale: reader.chordFontScale,
+            pageIndex: displayIndex,
+            annotationMode: reader.annotationMode,
+            onShiftTranspose: reader.shiftTranspose,
+            onResetTranspose: reader.resetTranspose,
+            onFontScaleChanged: reader.adjustChordFontScale,
+            onPreviousPage: reader.previousPage,
+            onNextPage: reader.nextPage,
+            onPageCountChanged: (pageCount) {
+              if (pageCount > 0 && score.pageOrder.length != pageCount) {
+                reader.updateScoreMetadata(
+                  score.copyWith(
+                    pageOrder: List<int>.generate(pageCount, (i) => i),
+                  ),
+                );
+              }
+            },
+          ),
+          Positioned.fill(
+            child: ScoreAnnotationOverlay(
+              pageIndex: displayIndex,
+              annotations: score.annotations,
+              annotationMode: reader.annotationMode,
+              activeTool: reader.activeTool,
+              activeColorIndex: reader.activeColorIndex,
+              strokeWidth: reader.strokeWidth,
+              strokeOpacity: reader.strokeOpacity,
+              activeStamp: reader.activeStamp,
+              onAddAnnotation: reader.addAnnotation,
+            ),
+          ),
+        ],
       );
     }
 

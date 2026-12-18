@@ -247,8 +247,10 @@ class _ScoreSheetCanvasState extends State<ScoreSheetCanvas> {
         ? AppTheme.spacingSm
         : AppTheme.spacingMd;
 
-    final isPdf = widget.score.fileType == ScoreFileType.pdf &&
-        widget.score.imageBytes != null;
+    final hasBytes = widget.score.imageBytes != null &&
+        widget.score.imageBytes!.isNotEmpty;
+    final isPdf = widget.score.fileType == ScoreFileType.pdf && hasBytes;
+    final isImage = widget.score.fileType == ScoreFileType.image && hasBytes;
 
     return Container(
       decoration: BoxDecoration(
@@ -325,6 +327,18 @@ class _ScoreSheetCanvasState extends State<ScoreSheetCanvas> {
                             _pdfController = controller;
                             _syncPdfPage(document, controller);
                           },
+                        ),
+                      )
+                          : isImage
+                          ? InteractiveViewer(
+                        minScale: 1.0,
+                        maxScale: 4.0,
+                        child: Center(
+                          child: Image.memory(
+                            widget.score.imageBytes!,
+                            fit: BoxFit.contain,
+                            gaplessPlayback: true,
+                          ),
                         ),
                       )
                           : RepaintBoundary(
